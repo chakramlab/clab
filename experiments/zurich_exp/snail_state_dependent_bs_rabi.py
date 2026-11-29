@@ -32,6 +32,7 @@ def snail_state_dependent_bs_rabi(
     storage_mode=1,
     sb_delay=0,
     chunk_count=1,
+    load_photon=True,  # NEW: False = skip the ge pi, so no photon is loaded (floor run)
 ):
 
     # Load device and config params
@@ -100,7 +101,8 @@ def snail_state_dependent_bs_rabi(
             uid="time_or_amp_sweep", parameter=swp_param, reset_oscillator_phase=True
         ):
             with exp.section(uid="ge_excitation", play_after=None):
-                exp.play(signal="qb_drive", pulse=ge_X180)
+                exp.play(signal="qb_drive", pulse=ge_X180,
+                         amplitude=None if load_photon else 0.0)  # NEW
 
             with exp.section(
                 uid="ef_excitation_1", play_after="ge_excitation", on_system_grid=True

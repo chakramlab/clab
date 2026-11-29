@@ -41,6 +41,7 @@ def bs_rabi_with_sb_and_SB_readout(
     single_shot=False,
     three_state=False,
     chunk_count=1,
+    load_photon=True,  # NEW: False = skip the ge pi, so no photon is loaded (floor run)
 ):
 
     # Load device and config params
@@ -144,7 +145,8 @@ def bs_rabi_with_sb_and_SB_readout(
         ):
 
             with exp.section(uid="ge_excitation", play_after=None, on_system_grid=True):
-                exp.play(signal="qb_drive", pulse=ge_X180)
+                exp.play(signal="qb_drive", pulse=ge_X180,
+                         amplitude=None if load_photon else 0.0)  # NEW
 
             with exp.section(
                 uid="ef_excitation", play_after="ge_excitation", on_system_grid=True
