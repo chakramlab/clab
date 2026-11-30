@@ -126,3 +126,5 @@ from .snail_transmon_f0g1_rabi import snail_transmon_f0g1_rabi
 from .snail_transmon_f0g1_spectroscopy import snail_transmon_f0g1_spectroscopy
 from .t1_e import t1_e
 from .t1_f import t1_f
+from .snail_t1_heated import snail_t1_heated
+from .bs_t1_with_sb_and_SB_readout_heated import bs_t1_with_sb_and_SB_readout_heated
