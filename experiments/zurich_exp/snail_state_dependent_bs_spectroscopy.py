@@ -122,8 +122,8 @@ def snail_state_dependent_bs_spectroscopy(
             with exp.section(uid="snail_excitation_2", play_after="bs"):
                 exp.play(signal="snail_drive", pulse=snail_pulse)
 
-            with exp.section(uid="ge_excitation", play_after=None):
-                exp.play(signal="qb_drive", pulse=ge_X180)
+            # with exp.section(uid="ge_excitation", play_after=None):
+            #     exp.play(signal="qb_drive", pulse=ge_X180)
 
             with exp.section(uid="sb_delay_post", play_after="snail_excitation_2"):
                 exp.delay(signal=sb_drive_lines["f0g1"], time=sb_delay)
