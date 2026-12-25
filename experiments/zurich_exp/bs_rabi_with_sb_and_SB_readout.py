@@ -145,8 +145,11 @@ def bs_rabi_with_sb_and_SB_readout(
         ):
 
             with exp.section(uid="ge_excitation", play_after=None, on_system_grid=True):
-                exp.play(signal="qb_drive", pulse=ge_X180,
-                         amplitude=None if load_photon else 0.0)  # NEW
+                exp.play(
+                    signal="qb_drive",
+                    pulse=ge_X180,
+                    amplitude=None if load_photon else 0.0,
+                )  # NEW
 
             with exp.section(
                 uid="ef_excitation", play_after="ge_excitation", on_system_grid=True
@@ -213,7 +216,7 @@ def bs_rabi_with_sb_and_SB_readout(
         lo_settings,
         rotate_ro=rotate_ro,
         thresholds=thresholds,
-        single_shot=three_state if single_shot else False,
+        three_state=three_state if three_state else False,
     )
 
     sig_freq_map[serial_num][ch]["bs"] = {}

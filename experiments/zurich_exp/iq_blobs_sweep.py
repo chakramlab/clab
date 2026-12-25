@@ -23,16 +23,21 @@ def iq_blobs_sweep(
     measure_pulse_amplitude=None,
     reset_delay=None,
     acquire_delay=None,
+    three_s_params=False,
 ):
 
     # Load device and config params
     qubit_params_module = load_qubit_params(qubit_params_file_path)
     lo_settings = qubit_params_module.create_lo_settings(serial_num)
-    readout_pulse = qubit_params_module.readout_pulse
     qubit_parameters = qubit_params_module.__dict__["qubit_parameters"]
     kernels = qubit_params_module.acquire_kernel
     ge_X180 = qubit_params_module.ge_X180
     ef_X180 = qubit_params_module.ef_X180
+
+    if not three_s_params:
+        readout_pulse = qubit_params_module.readout_pulse
+    else:
+        readout_pulse = qubit_params_module.readout_pulse_3s
 
     if measure_pulse_frequency is not None:
         los = lo_settings["q0"][serial_num]
@@ -43,7 +48,7 @@ def iq_blobs_sweep(
 
     if measure_pulse_length is not None:
         swp_param = measure_pulse_length
-        acquire_kernel = pulse_library.const(
+        kernels = pulse_library.const(
             uid="acquire_kernel",
             length=swp_param - qubit_parameters["q0"]["acquire_delay"],
             # amplitude=qubit_parameters["q0"]["ro_amp"],
@@ -51,8 +56,9 @@ def iq_blobs_sweep(
 
     if measure_pulse_amplitude is not None:
         swp_param = measure_pulse_amplitude
+        readout_pulse.amplitude = 1
     else:
-        measure_pulse_amplitude = qubit_parameters["q0"]["ro_amp"]
+        measure_pulse_amplitude = readout_pulse.amplitude
 
     if reset_delay is not None:
         swp_param = reset_delay
@@ -76,27 +82,29 @@ def iq_blobs_sweep(
     )
 
     # the amplitude modified by 'sweep' will multiply to the default length. So here, we set the default to 1.
-    readout_pulse = pulse_library.const(
-        uid="ro_pulse", length=readout_pulse.length, amplitude=1.0
-    )
+    # readout_pulse = pulse_library.const(
+    #     uid="ro_pulse", length=readout_pulse.length, amplitude=1.0
+    # )
 
-    with exp.sweep(parameter=swp_param):
-        with exp.acquire_loop_rt(
-            uid="shots",
-            count=pow(2, average_exponent),
-            acquisition_type=(
-                AcquisitionType.INTEGRATION
-                if measure_pulse_frequency is None
-                else AcquisitionType.SPECTROSCOPY
-            ),
-            averaging_mode=AveragingMode.SINGLE_SHOT,
-        ):
+    with exp.acquire_loop_rt(
+        uid="shots",
+        count=pow(2, average_exponent),
+        acquisition_type=(
+            AcquisitionType.INTEGRATION
+            if measure_pulse_frequency is None
+            else AcquisitionType.SPECTROSCOPY
+        ),
+        averaging_mode=AveragingMode.SINGLE_SHOT,
+    ):
+        with exp.sweep(parameter=swp_param):
             with exp.section(uid="readout_g"):
                 exp.measure(
                     measure_signal="measure",
                     measure_pulse=readout_pulse,
                     measure_pulse_length=measure_pulse_length,
-                    measure_pulse_amplitude=measure_pulse_amplitude,
+                    measure_pulse_amplitude=(
+                        None if measure_pulse_amplitude is None else swp_param
+                    ),
                     acquire_signal="acquire",
                     integration_kernel=kernels,
                     acquire_delay=acquire_delay,
@@ -117,7 +125,11 @@ def iq_blobs_sweep(
                     measure_signal="measure",
                     measure_pulse=readout_pulse,
                     measure_pulse_length=measure_pulse_length,
-                    measure_pulse_amplitude=measure_pulse_amplitude,
+                    measure_pulse_amplitude=(
+                        measure_pulse_amplitude
+                        if measure_pulse_amplitude is None
+                        else swp_param
+                    ),
                     acquire_signal="acquire",
                     integration_kernel=kernels,
                     acquire_delay=acquire_delay,
@@ -146,7 +158,11 @@ def iq_blobs_sweep(
                         measure_signal="measure",
                         measure_pulse=readout_pulse,
                         measure_pulse_length=measure_pulse_length,
-                        measure_pulse_amplitude=measure_pulse_amplitude,
+                        measure_pulse_amplitude=(
+                            measure_pulse_amplitude
+                            if measure_pulse_amplitude is None
+                            else swp_param
+                        ),
                         acquire_signal="acquire",
                         integration_kernel=kernels,
                         acquire_delay=acquire_delay,
@@ -161,7 +177,7 @@ def iq_blobs_sweep(
 
     # setup calibration and signal map for the experiment
     sig_freq_map = create_default_map_and_calibration(
-        exp, serial_num, qubit_parameters, lo_settings
+        exp, serial_num, qubit_parameters, lo_settings, three_state=three_s_params
     )
 
     if measure_pulse_frequency is not None:

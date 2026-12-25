@@ -33,6 +33,7 @@ def snail_state_dependent_bs_rabi(
     sb_delay=0,
     chunk_count=1,
     load_photon=True,  # NEW: False = skip the ge pi, so no photon is loaded (floor run)
+    by2=True,
 ):
 
     # Load device and config params
@@ -45,7 +46,11 @@ def snail_state_dependent_bs_rabi(
     ef_X180 = qubit_params_module.ef_X180
     sb_f0g1_alice = qubit_params_module.sb_pulses["alice"]["f0g1"]
     sb_f0g1_bob = qubit_params_module.sb_pulses["bob"]["f0g1"]
-    snail_pulse = qubit_params_module.snail_01_X180
+    snail_pulse = (
+        qubit_params_module.snail_01_X180
+        if not by2
+        else qubit_params_module.snail_01_by2_X180
+    )
 
     bs = qubit_params_module.sb_pulses[alice_or_bob][f"bs{storage_mode}"]
     if bs_length is None:
@@ -59,8 +64,11 @@ def snail_state_dependent_bs_rabi(
     if bs_ramp is not None:
         bs.pulse_parameters["ramp"] = bs_ramp
 
-    snail_drive_freq = qubit_parameters["q0"]["snail_01_freq"]
-
+    snail_drive_freq = (
+        qubit_parameters["q0"]["snail_01_freq"]
+        if not by2
+        else qubit_parameters["q0"]["snail_01_by2_freq"]
+    )
     for freq, lo_name in zip([snail_drive_freq, bs_freq], ["SG2_LO", "SG4_LO"]):
         lo_settings["q0"][serial_num][lo_name] = max(1e9, round(freq / 200e6) * 200e6)
 
@@ -101,8 +109,11 @@ def snail_state_dependent_bs_rabi(
             uid="time_or_amp_sweep", parameter=swp_param, reset_oscillator_phase=True
         ):
             with exp.section(uid="ge_excitation", play_after=None):
-                exp.play(signal="qb_drive", pulse=ge_X180,
-                         amplitude=None if load_photon else 0.0)  # NEW
+                exp.play(
+                    signal="qb_drive",
+                    pulse=ge_X180,
+                    amplitude=None if load_photon else 0.0,
+                )  # NEW
 
             with exp.section(
                 uid="ef_excitation_1", play_after="ge_excitation", on_system_grid=True
@@ -173,7 +184,11 @@ def snail_state_dependent_bs_rabi(
     sig_freq_map[serial_num][ch]["bs"]["frequency"] = bs_freq - lo_bs
     sig_freq_map[serial_num][ch]["bs"]["range"] = bs_range
 
-    snail_range = qubit_parameters["q0"]["snail_01_dBm_range"]
+    snail_range = (
+        qubit_parameters["q0"]["snail_01_dBm_range"]
+        if not by2
+        else qubit_parameters["q0"]["snail_01_by2_dBm_range"]
+    )
     sig_freq_map[serial_num]["SG3"]["snail_drive"] = {
         "frequency": snail_drive_freq - lo_snail,
         "range": snail_range,

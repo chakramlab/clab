@@ -534,9 +534,10 @@ def default_signal_map_and_calibration(sig_freq_map, metadata, qubit_index="q0")
                     # add an offset between the readout pulse and the start of the data acquisition - to compensate for round-trip and ring-up time of readout pulse
                     # maybe okay not to force it to 0 for spectroscopy mode.
                     acq_port_delay = (
-                        0
-                        if spect
-                        else qubit_parameters[qubit_index]["ro_delay"]
+                        # 0
+                        # if spect
+                        # else
+                        qubit_parameters[qubit_index]["ro_delay"]
                         + qubit_parameters[qubit_index]["ro_int_delay"]
                     )
                     port_delay = [meas_port_delay, acq_port_delay]
@@ -550,7 +551,7 @@ def default_signal_map_and_calibration(sig_freq_map, metadata, qubit_index="q0")
                                     ],
                                     modulation_type=modtype,
                                 )
-                                if ((not (spect or rotate_ro)) or (j == 0))
+                                if (spect or not rotate_ro or j == 0)
                                 else None
                             ),
                             local_oscillator=(
@@ -560,7 +561,7 @@ def default_signal_map_and_calibration(sig_freq_map, metadata, qubit_index="q0")
                                         ch.upper() + "_LO"
                                     ],
                                 )
-                                if ((not (spect or rotate_ro)) or (j == 0))
+                                if (spect or not rotate_ro or j == 0)
                                 else None
                             ),
                             # local_oscillator = Oscillator(uid = f"{devnum.lower()}_{ch.upper()}_lo",frequency = lo_settings[qubit_index][devnum][ch.upper()+'_LO']) if qa_pair[j] == 'measure' else None,

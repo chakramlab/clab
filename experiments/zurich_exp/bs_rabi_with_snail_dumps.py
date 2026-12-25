@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from laboneq.simple import (
     AcquisitionType,
     AveragingMode,
@@ -12,7 +15,12 @@ from .laboneq_helper import (
     default_signal_map_and_calibration,
     parsing_single_alice_bob_cav_and_sb_transitions,
 )
+from .lo_optimizer import find_lo_configuration
 from .load_qubit_params import load_qubit_params
+
+file_path = Path(__file__).parent / "channel_to_lo.json"
+with open(file_path, "r", encoding="utf-8") as file:
+    CHANNEL_TO_LO = json.load(file)
 
 
 def bs_rabi_with_snail_dumps(
@@ -39,13 +47,9 @@ def bs_rabi_with_snail_dumps(
     single_shot=False,
     three_state=False,
     chunk_count=1,
-    bs_channel=None,
-    bs_lo_name=None,
-    dump_lo_name=None,
-    dump_channel_name=None,
-    FT_dump_lo_name=None,
-    FT_dump_channel_name=None,
     dump_storage_mode=5,
+    FT_dump_bool=True,
+    available_channels=["SG3", "SG4"],
 ):
 
     # Load device and config params
@@ -79,56 +83,48 @@ def bs_rabi_with_snail_dumps(
         dump_storage_mode - 1
     ]
 
-    FT_dump = qubit_params_module.sb_snail_FT_f0g1
-    FT_dump_freq = qubit_parameters["q0"]["sb_snail_FT_freq"]
-    FT_dump_range = qubit_parameters["q0"]["sb_snail_FT_dBm_range"]
+    if FT_dump_bool:
+        FT_dump = qubit_params_module.sb_snail_FT_f0g1
+        FT_dump_freq = qubit_parameters["q0"]["sb_snail_FT_freq"]
+        FT_dump_range = qubit_parameters["q0"]["sb_snail_FT_dBm_range"]
 
-    bs_ch = "SG4" if bs_channel is None else bs_channel
-    bs_lo_name = "SG4_LO" if bs_lo_name is None else bs_lo_name
-    lo = lo_settings["q0"][serial_num][bs_lo_name]
-    lo_range = 500e6  # on either side of the lo
-    lo_min = 1e9
-    step = 200e6
-    new_lo = bs_freq
-    new_lo = round(new_lo / step) * step
-    print(f"Trying new LO frequency: {new_lo/1e9} GHz")
-    if new_lo < lo_min:
-        print("Warning: LO frequency is too low. Adjusting to 1 GHz.")
-        new_lo = lo_min
-    bs_lo = new_lo
-    lo_settings["q0"][serial_num][bs_lo_name] = bs_lo
-    print(f"Warning: BS LO ({bs_lo_name}) frequency changed to {bs_lo/1e9} GHz")
-    lo_change = True
+    # lo handling using optimizer
+    freqs = {
+        "bs": bs_freq,
+        "storage_dump": storage_dump_freq,
+    }
+    if FT_dump_bool:
+        freqs.update({"FT_dump": FT_dump_freq})
 
-    dump_ch = "SG3" if dump_channel_name is None else dump_channel_name
-    dump_lo_name = "SG2_LO" if dump_lo_name is None else dump_lo_name
-    lo = lo_settings["q0"][serial_num][dump_lo_name]
-    lo_range = 500e6  # on either side of the lo
-    lo_min = 1e9
-    step = 200e6
-    new_lo = storage_dump_freq
-    new_lo = round(new_lo / step) * step
-    print(f"Trying new LO frequency: {new_lo/1e9} GHz")
-    if new_lo < lo_min:
-        print("Warning: LO frequency is too low. Adjusting to 1 GHz.")
-        new_lo = lo_min
-    dump_lo = new_lo
-    lo_settings["q0"][serial_num][dump_lo_name] = dump_lo
-    print(f"Warning: Dump LO ({dump_lo_name}) frequency changed to {dump_lo/1e9} GHz")
+    lo_config = find_lo_configuration(
+        signals=freqs,
+        available_channels=available_channels,
+        current_lo_settings=lo_settings["q0"][serial_num],
+    )
+    channel_assignments = lo_config["channel_assignments"]
+    lo_frequencies = lo_config["lo_frequencies"]
+    if_frequencies = lo_config["if_frequencies"]
 
-    FT_dump_ch = "SG4" if FT_dump_channel_name is None else FT_dump_channel_name
-    FT_dump_lo_name = "SG4_LO" if FT_dump_lo_name is None else FT_dump_lo_name
-    lo = lo_settings["q0"][serial_num][FT_dump_lo_name]
-    lo_range = 500e6  # on either side of the lo
-    # check if the current lo setting is good
-    lo_good = (FT_dump_freq > lo - lo_range) & (FT_dump_freq < lo + lo_range)
-    if not lo_good:
-        raise ValueError(
-            f"FT lo {FT_dump_lo_name} is not good. lo value={lo}. FT frequency={FT_dump_freq}"
-        )
-    else:
-        print(f"FT lo {FT_dump_lo_name} is good")
-    FT_dump_lo = lo
+    # Update LO settings
+    lo_settings["q0"][serial_num].update(lo_frequencies)
+
+    print("Frequencies:", freqs)
+    print("Channel assignments:", channel_assignments)
+    print("LO frequencies:", lo_frequencies)
+    print("IF frequencies:", if_frequencies)
+
+    bs_ch = channel_assignments["bs"]
+    dump_ch = channel_assignments["storage_dump"]
+    if FT_dump_bool:
+        FT_dump_ch = channel_assignments["FT_dump"]
+    bs_lo_name = CHANNEL_TO_LO[bs_ch]
+    dump_lo_name = CHANNEL_TO_LO[dump_ch]
+    if FT_dump_bool:
+        FT_dump_lo_name = CHANNEL_TO_LO[FT_dump_ch]
+    bs_lo = lo_frequencies[bs_lo_name]
+    dump_lo = lo_frequencies[dump_lo_name]
+    if FT_dump_bool:
+        FT_dump_lo = lo_frequencies[FT_dump_lo_name]
 
     if swp_amp:
         bs_amplitude = swp_param
@@ -144,19 +140,21 @@ def bs_rabi_with_snail_dumps(
         else:
             sb_drive_lines[transition] = f"sb_drive_bob_{transition}"
 
+    signals = [
+        ExperimentSignal("qb_drive"),
+        ExperimentSignal("qb_ef_drive"),
+        ExperimentSignal("bs"),
+        ExperimentSignal("storage_dump"),
+        *[ExperimentSignal(sb_drive_lines[_]) for _ in transitions],
+        ExperimentSignal("measure"),
+        ExperimentSignal("acquire"),
+    ]
+    if FT_dump_bool:
+        signals.append(ExperimentSignal("FT_dump"))
     # Create Experiment
     exp = Experiment(
         uid=exp_id,
-        signals=[
-            ExperimentSignal("qb_drive"),
-            ExperimentSignal("qb_ef_drive"),
-            ExperimentSignal("bs"),
-            ExperimentSignal("storage_dump"),
-            ExperimentSignal("FT_dump"),
-            *[ExperimentSignal(sb_drive_lines[_]) for _ in transitions],
-            ExperimentSignal("measure"),
-            ExperimentSignal("acquire"),
-        ],
+        signals=signals,
     )
 
     averaging_mode = AveragingMode.SINGLE_SHOT if single_shot else AveragingMode.CYCLIC
@@ -201,10 +199,14 @@ def bs_rabi_with_snail_dumps(
                     length=bs_length,
                     amplitude=bs_amplitude if bs_amplitude is not None else None,
                 )
-            with exp.section(uid="FT_dump", play_after="bs", on_system_grid=True):
-                exp.play(signal="FT_dump", pulse=FT_dump)
+            if FT_dump_bool:
+                with exp.section(uid="FT_dump", play_after="bs", on_system_grid=True):
+                    exp.play(signal="FT_dump", pulse=FT_dump)
+                play_after = "FT_dump"
+            else:
+                play_after = "bs"
             with exp.section(
-                uid="storage_dump", play_after="FT_dump", on_system_grid=True
+                uid="storage_dump", play_after=play_after, on_system_grid=True
             ):
                 exp.play(signal="storage_dump", pulse=storage_dump)
             with exp.section(
@@ -264,10 +266,11 @@ def bs_rabi_with_snail_dumps(
     )
     sig_freq_map[serial_num][ch]["storage_dump"]["range"] = storage_dump_range
 
-    ch = FT_dump_ch
-    sig_freq_map[serial_num][ch]["FT_dump"] = {}
-    sig_freq_map[serial_num][ch]["FT_dump"]["frequency"] = FT_dump_freq - FT_dump_lo
-    sig_freq_map[serial_num][ch]["FT_dump"]["range"] = FT_dump_range
+    if FT_dump_bool:
+        ch = FT_dump_ch
+        sig_freq_map[serial_num][ch]["FT_dump"] = {}
+        sig_freq_map[serial_num][ch]["FT_dump"]["frequency"] = FT_dump_freq - FT_dump_lo
+        sig_freq_map[serial_num][ch]["FT_dump"]["range"] = FT_dump_range
 
     exp_calibration, map_q0 = default_signal_map_and_calibration(
         sig_freq_map,

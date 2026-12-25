@@ -31,6 +31,7 @@ def snail_state_dependent_bs_spectroscopy(
     thresholds=None,
     storage_mode=1,
     sb_delay=0,
+    by2=True,
 ):
 
     # Load device and config params
@@ -43,7 +44,11 @@ def snail_state_dependent_bs_spectroscopy(
     ef_X180 = qubit_params_module.ef_X180
     sb_f0g1_alice = qubit_params_module.sb_pulses["alice"]["f0g1"]
     sb_f0g1_bob = qubit_params_module.sb_pulses["bob"]["f0g1"]
-    snail_pulse = qubit_params_module.snail_01_X180
+    snail_pulse = (
+        qubit_params_module.snail_01_X180
+        if not by2
+        else qubit_params_module.snail_01_by2_X180
+    )
     bs = qubit_params_module.sb_pulses[alice_or_bob][f"bs{storage_mode}"]
 
     if bs_amplitude is not None:
@@ -52,7 +57,11 @@ def snail_state_dependent_bs_spectroscopy(
     if bs_range is None:
         bs_range = qubit_parameters["q0"][f"bs_{alice_or_bob}_dBm_ranges"][storage_mode]
 
-    snail_drive_freq = qubit_parameters["q0"]["snail_01_freq"]
+    snail_drive_freq = (
+        qubit_parameters["q0"]["snail_01_freq"]
+        if not by2
+        else qubit_parameters["q0"]["snail_01_by2_freq"]
+    )
     bs_freq = (min(freq_swp.values) + max(freq_swp.values)) / 2
 
     for freq, lo_name in zip([snail_drive_freq, bs_freq], ["SG2_LO", "SG4_LO"]):
@@ -169,7 +178,11 @@ def snail_state_dependent_bs_spectroscopy(
     sig_freq_map[serial_num][ch]["bs"]["length"] = bs_length
     sig_freq_map[serial_num][ch]["bs"]["amplitude"] = bs_amplitude
 
-    snail_range = qubit_parameters["q0"]["snail_01_dBm_range"]
+    snail_range = (
+        qubit_parameters["q0"]["snail_01_dBm_range"]
+        if not by2
+        else qubit_parameters["q0"]["snail_01_by2_dBm_range"]
+    )
     sig_freq_map[serial_num]["SG3"]["snail_drive"] = {
         "frequency": snail_drive_freq - lo_snail,
         "range": snail_range,

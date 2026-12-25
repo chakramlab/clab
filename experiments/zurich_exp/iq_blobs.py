@@ -23,7 +23,7 @@ def iq_blobs(
     measure_f=False,
     prepare_buffer=False,
     alice_or_bob="alice",
-    ss_params=False,
+    three_s_params=False,
 ):
 
     # Load device and config params
@@ -31,8 +31,8 @@ def iq_blobs(
     lo_settings = qubit_params_module.create_lo_settings(serial_num)
     readout_pulse = (
         qubit_params_module.readout_pulse
-        if not ss_params
-        else qubit_params_module.readout_pulse_ss
+        if not three_s_params
+        else qubit_params_module.readout_pulse_3s
     )
     qubit_parameters = qubit_params_module.__dict__["qubit_parameters"]
     kernels = qubit_params_module.acquire_kernel
@@ -68,8 +68,8 @@ def iq_blobs(
     if amplitude is not None:
         readout_pulse_length = (
             qubit_params_module.readout_pulse.length
-            if not ss_params
-            else qubit_params_module.readout_pulse_ss.length
+            if not three_s_params
+            else qubit_params_module.readout_pulse_3s.length
         )
         readout_pulse = pulse_library.const(
             uid="ro_pulse", length=readout_pulse_length, amplitude=1.0
@@ -237,7 +237,7 @@ def iq_blobs(
 
     # setup calibration and signal map for the experiment
     sig_freq_map = create_default_map_and_calibration(
-        exp, serial_num, qubit_parameters, lo_settings, single_shot=ss_params
+        exp, serial_num, qubit_parameters, lo_settings, three_state=three_s_params
     )
 
     if frequency is not None:

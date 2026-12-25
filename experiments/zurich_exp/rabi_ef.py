@@ -33,6 +33,7 @@ def rabi_ef(
     play_fe=False,  # Whether to play the fe transition pulse at the end (off for single shot)
     play_eg=False,  # Whether to play the eg transition pulse at the end (off for single shot)
     chunk_count=1,
+    three_state=False,
 ):
 
     # Load device and config params
@@ -41,7 +42,7 @@ def rabi_ef(
     readout_pulse = (
         qubit_params_module.readout_pulse
         if not single_shot
-        else qubit_params_module.readout_pulse_ss
+        else qubit_params_module.readout_pulse_3s
     )
     qubit_parameters = qubit_params_module.__dict__["qubit_parameters"]
     kernels = qubit_params_module.acquire_kernel
@@ -129,7 +130,7 @@ def rabi_ef(
         lo_settings,
         rotate_ro=rotate_ro,
         thresholds=thresholds,
-        single_shot=single_shot,
+        three_state=three_state,
     )
     exp_calibration, map_q0 = default_signal_map_and_calibration(
         sig_freq_map,

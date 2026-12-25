@@ -33,6 +33,7 @@ def rabi_ge(
     resolved=False,
     chi=False,
     single_shot=False,
+    three_state=False,
 ):
 
     # Load device and config params
@@ -130,7 +131,7 @@ def rabi_ge(
         lo_settings,
         rotate_ro=rotate_ro,
         thresholds=thresholds,
-        single_shot=single_shot,
+        three_state=three_state,
     )
     if qubit_drive_freq is not None:
         if not resolved:
